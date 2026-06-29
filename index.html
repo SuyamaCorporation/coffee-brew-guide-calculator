@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>コーヒー 抽出比率 ガイド & 計算機</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .method-btn.active { background-color: #6f4e37; color: white; border-color: #6f4e37; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  input[type="range"] { accent-color: #6f4e37; }
+  .recipe-card { transition: all 0.2s; }
+  .recipe-card:hover { transform: translateY(-2px); box-shadow: 0 8px 16px rgba(0,0,0,0.1); }
+</style>
+</head>
+<body class="min-h-screen font-sans" style="background: linear-gradient(135deg, #fdf6ec 0%, #f0e6d0 100%);">
+<div class="max-w-2xl mx-auto px-4 py-8">
+
+  <!-- ヘッダー -->
+  <div class="text-center mb-6">
+    <div class="text-4xl mb-1" aria-hidden="true">☕</div>
+    <h1 class="text-3xl font-bold text-amber-900 mb-1">コーヒー 抽出計算機</h1>
+    <p class="text-amber-700 text-sm">抽出方法・カップ数から最適な豆量・水量を計算</p>
+  </div>
+
+  <!-- タブ -->
+  <div class="flex bg-white rounded-xl shadow mb-6 overflow-hidden border border-amber-100" role="tablist">
+    <button class="tab-btn flex-1 py-2.5 text-sm font-medium text-white" style="background:#6f4e37" data-tab="calc" role="tab" aria-selected="true">計算機</button>
+    <button class="tab-btn flex-1 py-2.5 text-sm font-medium text-amber-800 hover:bg-amber-50" data-tab="recipes" role="tab" aria-selected="false">お気に入り</button>
+    <button class="tab-btn flex-1 py-2.5 text-sm font-medium text-amber-800 hover:bg-amber-50" data-tab="beans" role="tab" aria-selected="false">豆メモ</button>
+  </div>
+
+  <!-- 計算機パネル -->
+  <div id="tab-calc" class="tab-panel active">
+
+    <!-- 抽出方法選択 -->
+    <div class="bg-white rounded-2xl shadow border border-amber-100 p-4 mb-4">
+      <h2 class="text-sm font-bold text-amber-800 mb-3">抽出方法を選択</h2>
+      <div class="grid grid-cols-3 gap-2 sm:grid-cols-5" role="group" aria-label="抽出方法">
+        <button class="method-btn border-2 border-amber-200 rounded-xl py-2 px-1 text-center text-xs font-medium text-amber-800 hover:border-amber-600 transition" data-method="drip" aria-pressed="false">
+          <div class="text-2xl mb-1">🫗</div>ドリップ
+        </button>
+        <button class="method-btn border-2 border-amber-200 rounded-xl py-2 px-1 text-center text-xs font-medium text-amber-800 hover:border-amber-600 transition" data-method="aeropress" aria-pressed="false">
+          <div class="text-2xl mb-1">🔧</div>エアロプレス
+        </button>
+        <button class="method-btn border-2 border-amber-200 rounded-xl py-2 px-1 text-center text-xs font-medium text-amber-800 hover:border-amber-600 transition" data-method="french" aria-pressed="false">
+          <div class="text-2xl mb-1">🧊</div>フレンチプレス
+        </button>
+        <button class="method-btn border-2 border-amber-200 rounded-xl py-2 px-1 text-center text-xs font-medium text-amber-800 hover:border-amber-600 transition" data-method="espresso" aria-pressed="false">
+          <div class="text-2xl mb-1">☕</div>エスプレッソ
+        </button>
+        <button class="method-btn border-2 border-amber-200 rounded-xl py-2 px-1 text-center text-xs font-medium text-amber-800 hover:border-amber-600 transition" data-method="siphon" aria-pressed="false">
+          <div class="text-2xl mb-1">⚗️</div>サイフォン
+        </button>
+      </div>
+    </div>
+
+    <!-- カップ数スライダー -->
+    <div class="bg-white rounded-2xl shadow border border-amber-100 p-4 mb-4">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-sm font-bold text-amber-800">カップ数</h2>
+        <span id="cups-display" class="text-2xl font-bold text-amber-900">2 カップ</span>
+      </div>
+      <input id="cups-slider" type="range" min="1" max="8" value="2" step="1" class="w-full h-2" aria-label="カップ数">
+      <div class="flex justify-between text-xs text-amber-600 mt-1">
+        <span>1杯</span><span>4杯</span><span>8杯</span>
+      </div>
+    </div>
+
+    <!-- 計算結果 -->
+    <div id="result-card" class="bg-white rounded-2xl shadow border border-amber-100 p-5 mb-4">
+      <div id="no-method-msg" class="text-center text-amber-600 py-4 text-sm">
+        上から抽出方法を選択してください
+      </div>
+      <div id="result-content" class="hidden">
+        <div class="text-center mb-4">
+          <div class="text-lg font-bold text-amber-900" id="result-method-name"></div>
+          <div class="text-xs text-amber-600" id="result-ratio"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <div class="bg-amber-50 rounded-xl p-3 text-center">
+            <div class="text-xs text-amber-600 mb-1">豆の量</div>
+            <div class="text-3xl font-bold text-amber-900" id="res-beans"></div>
+            <div class="text-xs text-amber-600">グラム</div>
+          </div>
+          <div class="bg-blue-50 rounded-xl p-3 text-center">
+            <div class="text-xs text-blue-600 mb-1">水量</div>
+            <div class="text-3xl font-bold text-blue-900" id="res-water"></div>
+            <div class="text-xs text-blue-600">ml</div>
+          </div>
+          <div class="bg-red-50 rounded-xl p-3 text-center">
+            <div class="text-xs text-red-600 mb-1">推奨湯温</div>
+            <div class="text-2xl font-bold text-red-800" id="res-temp"></div>
+            <div class="text-xs text-red-600">°C</div>
+          </div>
+          <div class="bg-green-50 rounded-xl p-3 text-center">
+            <div class="text-xs text-green-600 mb-1">抽出時間</div>
+            <div class="text-2xl font-bold text-green-800" id="res-time"></div>
+          </div>
+        </div>
+
+        <!-- 手順ガイド -->
+        <div class="border-t border-amber-100 pt-3">
+          <h3 class="text-xs font-bold text-amber-800 mb-2">抽出ステップ</h3>
+          <ol id="steps-list" class="space-y-1 text-xs text-amber-700 list-decimal list-inside"></ol>
+        </div>
+
+        <!-- レシピ保存ボタン -->
+        <div class="mt-4 pt-3 border-t border-amber-100">
+          <div class="flex gap-2">
+            <input id="recipe-name-input" type="text" placeholder="レシピ名（例: 朝のドリップ）" class="flex-1 border border-amber-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" maxlength="20" aria-label="レシピ名">
+            <button id="btn-save-recipe" class="text-white px-4 py-1.5 rounded-lg text-sm font-medium transition" style="background:#6f4e37" aria-label="レシピを保存">保存</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- お気に入りレシピパネル -->
+  <div id="tab-recipes" class="tab-panel">
+    <div class="bg-white rounded-2xl shadow border border-amber-100 p-4">
+      <h2 class="font-bold text-amber-900 mb-3">お気に入りレシピ</h2>
+      <div id="recipes-list" class="space-y-3 max-h-96 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- 豆メモパネル -->
+  <div id="tab-beans" class="tab-panel">
+    <div class="bg-white rounded-2xl shadow border border-amber-100 p-4">
+      <h2 class="font-bold text-amber-900 mb-4">コーヒー豆メモ</h2>
+
+      <!-- 新規メモ -->
+      <div class="border border-amber-100 rounded-xl p-4 mb-4 bg-amber-50">
+        <h3 class="text-sm font-bold text-amber-800 mb-3">新しい豆を記録</h3>
+        <div class="space-y-2">
+          <input id="bean-name" type="text" placeholder="豆の名前（例: エチオピア イルガチェフェ）" class="w-full border border-amber-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" maxlength="30" aria-label="豆の名前">
+          <div class="grid grid-cols-2 gap-2">
+            <input id="bean-origin" type="text" placeholder="産地" class="border border-amber-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" maxlength="20" aria-label="産地">
+            <select id="bean-roast" class="border border-amber-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" aria-label="焙煎度">
+              <option value="">焙煎度を選択</option>
+              <option value="浅煎り">浅煎り（ライト〜シナモン）</option>
+              <option value="中煎り">中煎り（ミディアム〜ハイ）</option>
+              <option value="中深煎り">中深煎り（シティ〜フルシティ）</option>
+              <option value="深煎り">深煎り（フレンチ〜イタリアン）</option>
+            </select>
+          </div>
+          <textarea id="bean-notes" placeholder="テイスティングノート（フルーティ、チョコレート感、酸味など）" class="w-full border border-amber-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none" rows="2" maxlength="100" aria-label="テイスティングノート"></textarea>
+          <input id="bean-purchase" type="date" class="w-full border border-amber-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" aria-label="購入日">
+          <button id="btn-add-bean" class="w-full text-white py-2 rounded-lg text-sm font-medium transition hover:opacity-90" style="background:#6f4e37" aria-label="豆メモを追加">追加する</button>
+        </div>
+      </div>
+
+      <!-- 豆リスト -->
+      <div id="beans-list" class="space-y-3 max-h-80 overflow-y-auto"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== 抽出方法データ =====
+const METHODS = {
+  drip: {
+    name: 'ドリップ（ペーパー）',
+    icon: '🫗',
+    ratio: 60,        // 豆g / 水1000ml
+    cupMl: 150,       // 1カップ = ml
+    temp: '90〜96',
+    time: '2〜4分',
+    ratioLabel: '豆:水 = 1:15〜17',
+    steps: [
+      'お湯を沸かし90〜96°Cに冷ます（沸騰後30秒程度）',
+      'ペーパーフィルターをリンスして温める',
+      '豆を計量してグラインド（中粗挽き推奨）',
+      '蒸らし: 豆量の2倍のお湯で30秒蒸らす',
+      '全体にゆっくり円を描きながらお湯を注ぐ',
+      '総抽出時間2〜4分を目安に調整',
+    ]
+  },
+  aeropress: {
+    name: 'エアロプレス',
+    icon: '🔧',
+    ratio: 75,
+    cupMl: 120,
+    temp: '80〜90',
+    time: '1〜2分',
+    ratioLabel: '豆:水 = 1:13〜15',
+    steps: [
+      'お湯を80〜90°Cに冷ます',
+      'フィルターをリンス、コーヒーを計量してグラインド（細〜中挽き）',
+      '逆さプレス法または通常法でセット',
+      'お湯を注いでスターラーで10回軽くかき混ぜる',
+      '1〜2分待ってからゆっくりプレスする（20〜30秒かけて）',
+      'プレスしきったらすぐにカップに移す',
+    ]
+  },
+  french: {
+    name: 'フレンチプレス',
+    icon: '🧊',
+    ratio: 65,
+    cupMl: 150,
+    temp: '93〜96',
+    time: '4分',
+    ratioLabel: '豆:水 = 1:15〜16',
+    steps: [
+      'お湯を93〜96°Cに準備する',
+      '豆を粗挽きにグラインド（フレンチプレス用）',
+      'ポットを温めてから豆を入れる',
+      'お湯を全量注ぎ、表面を軽くスプーンでかき混ぜる',
+      '4分間待つ（蓋をしてプランジャーは上にした状態）',
+      'ゆっくりプランジャーを押し下げてカップに注ぐ',
+    ]
+  },
+  espresso: {
+    name: 'エスプレッソ',
+    icon: '☕',
+    ratio: 500,       // 特殊: 豆9g → 水45ml（1:2.5）
+    cupMl: 30,        // 1shot = 30ml
+    temp: '90〜93',
+    time: '25〜30秒',
+    ratioLabel: '豆:水 = 1:2〜2.5',
+    customCalc: true
+  },
+  siphon: {
+    name: 'サイフォン',
+    icon: '⚗️',
+    ratio: 60,
+    cupMl: 150,
+    temp: '95',
+    time: '60〜90秒（上部）',
+    ratioLabel: '豆:水 = 1:16〜17',
+    steps: [
+      '下部フラスコに水を入れ、ロートをセットしてアルコールランプを点火',
+      '豆を中細挽きにグラインドし計量する',
+      'お湯が上部に上がってきたらコーヒーを投入',
+      '竹べらで十字にかき混ぜて全体を湿らせる（1回目）',
+      '60〜90秒抽出したらランプを消す（2回目軽くかき混ぜ）',
+      'フラスコにコーヒーが戻ったらロートを外してカップへ',
+    ]
+  }
+};
+
+// localStorage
+const STORAGE_KEY = 'coffee-calc-v1';
+function loadData() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { recipes: [], beans: [] }; } catch { return { recipes: [], beans: [] }; }
+}
+function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); }
+let appData = loadData();
+
+let currentMethod = null;
+let currentCups = 2;
+
+function calculate() {
+  if (!currentMethod) return;
+  const m = METHODS[currentMethod];
+  let beans, water;
+
+  if (currentMethod === 'espresso') {
+    beans = Math.round(9 * currentCups);
+    water = Math.round(45 * currentCups);
+  } else {
+    water = Math.round(m.cupMl * currentCups);
+    beans = Math.round(water * m.ratio / 1000);
+  }
+
+  document.getElementById('no-method-msg').classList.add('hidden');
+  document.getElementById('result-content').classList.remove('hidden');
+  document.getElementById('result-method-name').textContent = `${m.icon} ${m.name}`;
+  document.getElementById('result-ratio').textContent = m.ratioLabel;
+  document.getElementById('res-beans').textContent = beans;
+  document.getElementById('res-water').textContent = water;
+  document.getElementById('res-temp').textContent = m.temp;
+  document.getElementById('res-time').textContent = m.time;
+
+  const steps = m.steps || getDefaultSteps(currentMethod, beans, water, m.temp);
+  document.getElementById('steps-list').innerHTML = steps.map(s => `<li>${s}</li>`).join('');
+}
+
+function getDefaultSteps(method, beans, water, temp) {
+  return [`豆 ${beans}g を計量してグラインド`, `水 ${water}ml を${temp}°Cに準備`, '抽出開始'];
+}
+
+// 抽出方法ボタン
+document.querySelectorAll('.method-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.method-btn').forEach(b => {
+      b.classList.remove('active'); b.setAttribute('aria-pressed','false');
+    });
+    btn.classList.add('active'); btn.setAttribute('aria-pressed','true');
+    currentMethod = btn.dataset.method;
+    calculate();
+  });
+});
+
+// カップスライダー
+document.getElementById('cups-slider').addEventListener('input', e => {
+  currentCups = parseInt(e.target.value);
+  document.getElementById('cups-display').textContent = `${currentCups} カップ`;
+  if (currentMethod) calculate();
+});
+
+// レシピ保存
+document.getElementById('btn-save-recipe').addEventListener('click', () => {
+  if (!currentMethod) { alert('抽出方法を選択してください'); return; }
+  const name = document.getElementById('recipe-name-input').value.trim() || `${METHODS[currentMethod].name} ${currentCups}杯`;
+  const m = METHODS[currentMethod];
+  let beans, water;
+  if (currentMethod === 'espresso') { beans = 9*currentCups; water = 45*currentCups; }
+  else { water = m.cupMl*currentCups; beans = Math.round(water*m.ratio/1000); }
+
+  appData.recipes.unshift({
+    id: Date.now(), name,
+    method: currentMethod, methodName: m.name, icon: m.icon,
+    cups: currentCups, beans, water,
+    temp: m.temp, time: m.time,
+    savedAt: new Date().toLocaleDateString('ja-JP')
+  });
+  if (appData.recipes.length > 20) appData.recipes.pop();
+  saveData();
+  document.getElementById('recipe-name-input').value = '';
+  alert(`「${name}」を保存しました`);
+  renderRecipes();
+});
+
+function renderRecipes() {
+  const list = document.getElementById('recipes-list');
+  if (appData.recipes.length === 0) {
+    list.innerHTML = '<p class="text-amber-500 text-sm text-center py-6">保存されたレシピがありません</p>';
+    return;
+  }
+  list.innerHTML = appData.recipes.map(r => `
+    <div class="recipe-card border border-amber-100 rounded-xl p-4 bg-amber-50 flex gap-3 items-start">
+      <div class="text-2xl" aria-hidden="true">${r.icon}</div>
+      <div class="flex-1">
+        <div class="font-bold text-amber-900 text-sm">${r.name}</div>
+        <div class="text-xs text-amber-600">${r.methodName} · ${r.cups}杯 · ${r.savedAt}</div>
+        <div class="flex gap-3 mt-1 text-xs text-amber-700">
+          <span>豆: <strong>${r.beans}g</strong></span>
+          <span>水: <strong>${r.water}ml</strong></span>
+          <span>温度: <strong>${r.temp}°C</strong></span>
+        </div>
+      </div>
+      <button class="btn-del-recipe text-red-400 hover:text-red-600 text-xs p-1 transition" data-id="${r.id}" aria-label="${r.name}を削除">✕</button>
+    </div>
+  `).join('');
+  document.querySelectorAll('.btn-del-recipe').forEach(btn => {
+    btn.addEventListener('click', () => {
+      appData.recipes = appData.recipes.filter(r => r.id !== parseInt(btn.dataset.id));
+      saveData(); renderRecipes();
+    });
+  });
+}
+
+// 豆メモ
+document.getElementById('btn-add-bean').addEventListener('click', () => {
+  const name = document.getElementById('bean-name').value.trim();
+  if (!name) { alert('豆の名前を入力してください'); return; }
+  appData.beans.unshift({
+    id: Date.now(),
+    name,
+    origin: document.getElementById('bean-origin').value.trim(),
+    roast: document.getElementById('bean-roast').value,
+    notes: document.getElementById('bean-notes').value.trim(),
+    purchase: document.getElementById('bean-purchase').value,
+    addedAt: new Date().toLocaleDateString('ja-JP')
+  });
+  if (appData.beans.length > 30) appData.beans.pop();
+  saveData();
+  ['bean-name','bean-origin','bean-notes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('bean-roast').value = '';
+  document.getElementById('bean-purchase').value = '';
+  renderBeans();
+});
+
+const ROAST_COLORS = { '浅煎り':'bg-yellow-100 text-yellow-800', '中煎り':'bg-orange-100 text-orange-800', '中深煎り':'bg-amber-100 text-amber-800', '深煎り':'bg-stone-200 text-stone-800' };
+
+function renderBeans() {
+  const list = document.getElementById('beans-list');
+  if (appData.beans.length === 0) {
+    list.innerHTML = '<p class="text-amber-500 text-sm text-center py-4">豆メモがありません</p>';
+    return;
+  }
+  list.innerHTML = appData.beans.map(b => `
+    <div class="border border-amber-100 rounded-xl p-4 bg-white">
+      <div class="flex justify-between items-start mb-1">
+        <div class="font-bold text-amber-900">${b.name}</div>
+        <button class="btn-del-bean text-red-400 hover:text-red-600 text-xs p-1 transition" data-id="${b.id}" aria-label="${b.name}を削除">✕</button>
+      </div>
+      <div class="flex flex-wrap gap-2 mb-1 text-xs">
+        ${b.origin ? `<span class="bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">📍 ${b.origin}</span>` : ''}
+        ${b.roast ? `<span class="${ROAST_COLORS[b.roast] || 'bg-gray-100 text-gray-700'} px-2 py-0.5 rounded-full">${b.roast}</span>` : ''}
+        ${b.purchase ? `<span class="bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">購入: ${b.purchase}</span>` : ''}
+      </div>
+      ${b.notes ? `<p class="text-xs text-amber-700 mt-1">${b.notes}</p>` : ''}
+    </div>
+  `).join('');
+  document.querySelectorAll('.btn-del-bean').forEach(btn => {
+    btn.addEventListener('click', () => {
+      appData.beans = appData.beans.filter(b => b.id !== parseInt(btn.dataset.id));
+      saveData(); renderBeans();
+    });
+  });
+}
+
+// タブ
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.style.background = '';
+      b.classList.remove('text-white');
+      b.classList.add('text-amber-800');
+      b.setAttribute('aria-selected','false');
+    });
+    btn.style.background = '#6f4e37';
+    btn.classList.add('text-white');
+    btn.classList.remove('text-amber-800');
+    btn.setAttribute('aria-selected','true');
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'recipes') renderRecipes();
+    if (btn.dataset.tab === 'beans') renderBeans();
+  });
+});
+
+// キーボード
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') {
+    const v = Math.max(1, parseInt(document.getElementById('cups-slider').value) - 1);
+    document.getElementById('cups-slider').value = v; currentCups = v;
+    document.getElementById('cups-display').textContent = `${v} カップ`;
+    if (currentMethod) calculate();
+  }
+  if (e.key === 'ArrowRight') {
+    const v = Math.min(8, parseInt(document.getElementById('cups-slider').value) + 1);
+    document.getElementById('cups-slider').value = v; currentCups = v;
+    document.getElementById('cups-display').textContent = `${v} カップ`;
+    if (currentMethod) calculate();
+  }
+});
+
+// 初期化
+renderRecipes();
+renderBeans();
+</script>
+</body>
+</html>
